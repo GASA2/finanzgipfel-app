@@ -178,7 +178,7 @@ nav.tabs button.tab[aria-current="page"]{color:var(--accent)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
 details.card summary{list-style:none;cursor:pointer;display:flex;justify-content:space-between;align-items:center}
 details.card summary::-webkit-details-marker{display:none}
-details.card summary h2.dh{font-family:var(--display);font-size:17px;font-weight:700;margin:0 0 2px;letter-spacing:-.01em}
+details.card summary h2.dh,.card .li h2.dh{font-family:var(--display);font-size:17px;font-weight:700;margin:0 0 2px;letter-spacing:-.01em}
 details.card summary::after{content:"›";font-size:22px;color:var(--muted);transform:rotate(90deg);transition:.2s}
 details.card[open] summary::after{transform:rotate(-90deg)}
 .iconbtn.sm{width:30px;height:30px;border-radius:9px;font-size:16px;background:var(--surface2)}
@@ -606,8 +606,8 @@ function vHome(){
 
 function invCardHtml(m){const c=invCfg(),f=invFix(),t=ym(m);if(!c||!f||t<(c.from||0))return"";
   const total=valAt(f.h,t),sp=invSplitAt(t)||{},own=!!S.months[key(m)]?.inv;if(!total)return"";
-  return`<section class="card"><button class="li" id="invEdit" style="padding:0"><div class="grow"><h2 class="dh" style="margin:0">${esc(f.n)}</h2>
-    <div class="small muted">${Object.keys(sp).length?Object.entries(sp).map(([n,a])=>esc(n)+" "+chf(a)).join(" · ")+(own?"":" · wie Vormonat"):"Noch nicht aufgeteilt · antippen"}</div></div><span class="amt">${chf(total)}</span></button></section>`}
+  return`<section class="card"><button class="li" id="invEdit" style="padding:0;border:0"><div class="grow"><h2 class="dh">${esc(f.n)}</h2>
+    <div class="small muted">${Object.keys(sp).length?Object.entries(sp).map(([n,a])=>esc(n)+" "+chf(a)).join(" · ")+(own?"":" · wie Vormonat"):"Noch nicht aufgeteilt · antippen"}</div></div><span class="amt">${chf(total)}</span><span style="font-size:22px;color:var(--muted);line-height:1">›</span></button></section>`}
 function invSheet(m){const c=invCfg(),f=invFix();if(!c||!f)return;const t=ym(m),total=r2(valAt(f.h,t)),sp=invSplitAt(t)||{},own=!!S.months[key(m)]?.inv;
   const names=[...new Set([...invTargets(),...Object.keys(sp)])];
   formSheet({title:f.n+" im "+MONTHS[m-1],note:`Wohin die ${chf(total)} CHF aus den Fixkosten diesen Monat gehen. Die Summe muss genau ${chf(total)} sein.${own||!Object.keys(sp).length?"":" Noch nichts eingetragen: es gilt die Aufteilung vom Vormonat."}`,
@@ -792,7 +792,7 @@ function aboList(){const now=nowYM(),t0=new Date(today().getFullYear(),today().g
     const change=pays.length>1&&Math.abs(pays[0].a-pays[1].a)>.009?r2(pays[0].a-pays[1].a):0;
     out.push({f,l,yearly,cur,perMonth,perYear,pays,last,next,days:next?Math.round((next-t0)/864e5):null,change,ended,paidAfterEnd,endsAt,mark:aboCfg(f).mark||"keep"})}));
   return out.sort((a,b)=>b.perYear-a.perYear)}
-const APP_VERSION="2.3";
+const APP_VERSION="2.4";
 const ymLabel=(t,short)=>(short?MSHORT:MONTHS)[t%100-1]+" "+Math.floor(t/100);
 const ymAdd=(t,k)=>{let y=Math.floor(t/100),m=t%100+k;while(m>12){m-=12;y++}while(m<1){m+=12;y--}return y*100+m};
 function monthChoices(){const y=todayYear(),o=[];for(let m=1;m<=12;m++)o.push([ym(m,y),ymLabel(ym(m,y))]);return o}
