@@ -316,8 +316,11 @@ const nettoAt=(t,s=S.settings)=>+salAt(t,s).netto||0;
 function fixAt(t,s=S.settings){if(!s)return 0;return(s.fix||[]).reduce((a,f)=>a+valAt(f.h,t),0)+(s.fixYear||[]).reduce((a,f)=>a+valAt(f.h,t),0)/12}
 function calcBudget(m,y=year(),s=S.settings){const t=ym(m,y);return nettoAt(t,s)-fixAt(t,s)}
 function budgetFor(m,y=year()){const d=S.months[key(m,y)];if(d&&typeof d.budget==="number")return d.budget;return calcBudget(m,y)}
-function yearPay(k,y=year()){let t=0;for(let m=1;m<=12;m++)t+=+salAt(ym(m,y))[k]||0;return t+(+salAt(ym(12,y))[k]||0)}
-function steuerAngespart(y=year()){const s=S.settings;let t=0;for(let m=1;m<=12;m++)t+=(s.fix||[]).filter(f=>f.t==="Steuern").reduce((a,f)=>a+valAt(f.h,ym(m,y)),0);return t+nettoAt(ym(12,y))}
+/* 13. Monatslohn (netto, geht ganz in die Steuern): effektiver Betrag aus settings.ml13[Jahr], sonst Schätzung = Dezemberlohn (wie im Cockpit). */
+const ml13Known=(y=year())=>S.settings?.ml13?.[y]!=null&&isFinite(+S.settings.ml13[y]);
+const ml13Of=(y=year())=>ml13Known(y)?+S.settings.ml13[y]:nettoAt(ym(12,y));
+function yearPay(k,y=year()){let t=0;for(let m=1;m<=12;m++)t+=+salAt(ym(m,y))[k]||0;return t+(k==="netto"?ml13Of(y):(+salAt(ym(12,y))[k]||0))}
+function steuerAngespart(y=year()){const s=S.settings;let t=0;for(let m=1;m<=12;m++)t+=(s.fix||[]).filter(f=>f.t==="Steuern").reduce((a,f)=>a+valAt(f.h,ym(m,y)),0);return t+ml13Of(y)}
 const entries=(m,y=year())=>S.months[key(m,y)]?.entries||[];
 const sonder=(m,y=year())=>S.months[key(m,y)]?.sonder||[];
 const isKorr=s=>/korrektur/i.test(s.l||"");
@@ -397,7 +400,7 @@ function allCostTotals(y=year(),withSavings=true){const c=Math.min(curMonth(y),1
   for(let m=1;m<=12;m++){
     fixLinesAt(ym(m,y)).forEach(f=>{if(!withSavings&&SAVING_TYPES.includes(f.t))return;add(f.n,f.a,"fix")});
     (s.fixYear||[]).forEach(f=>{if(!withSavings&&SAVING_TYPES.includes(f.t))return;add(f.n,valAt(f.h,ym(m,y))/12,"fix")})}
-  const tx=(s.fix||[]).find(f=>f.t==="Steuern");if(tx)add(tx.n,nettoAt(ym(12,y)),"fix");
+  const tx=(s.fix||[]).find(f=>f.t==="Steuern");if(tx)add(tx.n,ml13Of(y),"fix");
   if(withSavings)Object.entries(extraByPos(1,12,y)).forEach(([n,v])=>add(n,v,"fix"));
   return Object.entries(t).map(([n,o])=>[n,o.v,o.kind]).filter(x=>Math.abs(x[1])>.004).sort((a,b)=>b[1]-a[1])}
 
@@ -727,7 +730,8 @@ function vPlan(){
       <div><div class="label">Brutto / Monat</div><div class="mid">${chf(sal.brutto||0)}</div></div>
       <div><div class="label">Netto / Jahr</div><div class="mid">${chf(yearPay("netto"),0)}</div></div>
       <div><div class="label">Brutto / Jahr</div><div class="mid">${chf(yearPay("brutto"),0)}</div></div></div>
-    <div class="small muted" style="margin-top:8px">Jahreslohn inkl. 13. Monatslohn, mit allen Lohnänderungen im ${y}.</div>${ro}</section>
+    <div class="small muted" style="margin-top:8px">Jahreslohn inkl. 13. Monatslohn, mit allen Lohnänderungen im ${y}.</div>
+    <div class="li" style="margin-top:6px"><span class="grow">13. Monatslohn netto <span class="small muted">${ml13Known(y)?"effektiv":"geschätzt = Dezemberlohn"}</span></span><span class="amt">${chf(ml13Of(y))}</span></div>${ro}</section>
   <section class="card"><div class="sec-h"><h2>Budget ${MONTHS[m-1]}</h2><button class="link" id="editFood">Einstellungen</button></div><div class="list">
     <div class="li"><span class="grow">Netto Lohn</span><span class="amt">${chf(net)}</span></div>
     <div class="li"><span class="grow">− Fixkosten</span><span class="amt">${chf(-ft)}</span></div>
@@ -748,7 +752,7 @@ function vPlan(){
     <div class="li"><span class="grow"><b>Total jährlich</b></span><span class="amt">${chf((s.fixYear||[]).reduce((a,f)=>a+valAt(f.h,t),0))}</span></div>${endedList("fixYear",true)}</div></details>
   <details class="card" data-k="tax" ${S.open["tax"]?"open":""}><summary><div style="min-width:0"><h2 class="dh">Steuern-Check ${y}</h2><div class="small muted">${stJ?(stDiff>=0?"Abgedeckt":"Lücke")+" · "+(stDiff>=0?"+":"")+chf(stDiff):"Steuerbetrag noch nicht eingetragen"}</div></div></summary>
 <div style="margin-top:10px"><div class="row between"><div><div class="label">Angespart</div><div class="mid">${chf(stA,0)}</div></div><div style="text-align:right"><div class="label">Steuern ${y}</div><div class="mid">${stJ?chf(stJ,0):"–"}</div></div></div>
-    <div class="small muted" style="margin-top:6px">Steuer-Raten aller Monate + 13. Monatslohn</div>
+    <div class="small muted" style="margin-top:6px">Steuer-Raten aller Monate + 13. Monatslohn (${chf(ml13Of(y))}${ml13Known(y)?"":", geschätzt"})</div>
     <div style="margin-top:10px">${stJ?`<span class="pill ${stDiff>=0?"good":"bad"}">${stDiff>=0?"Abgedeckt":"Lücke"} · ${stDiff>=0?"+":""}${chf(stDiff)}</span>`:'<span class="pill idle">Steuerbetrag noch nicht eingetragen</span>'}</div><button class="link" id="editTax" style="margin-top:10px">Steuerbetrag eintragen</button>${taxOverview(y)}</div></details>
   <section class="card"><div class="sec-h"><h2>Hobbykonto</h2><button class="link" id="editHobby">Startwert</button></div><div class="list">
     <div class="li"><span class="grow">Start 1. Januar ${y}${h.manual?"":' <span class="small muted">(Ende Vorjahr)</span>'}</span><span class="amt">${chf(h.start)}</span></div>
@@ -788,7 +792,7 @@ function aboList(){const now=nowYM(),t0=new Date(today().getFullYear(),today().g
     const change=pays.length>1&&Math.abs(pays[0].a-pays[1].a)>.009?r2(pays[0].a-pays[1].a):0;
     out.push({f,l,yearly,cur,perMonth,perYear,pays,last,next,days:next?Math.round((next-t0)/864e5):null,change,ended,paidAfterEnd,endsAt,mark:aboCfg(f).mark||"keep"})}));
   return out.sort((a,b)=>b.perYear-a.perYear)}
-const APP_VERSION="2.2";
+const APP_VERSION="2.3";
 const ymLabel=(t,short)=>(short?MSHORT:MONTHS)[t%100-1]+" "+Math.floor(t/100);
 const ymAdd=(t,k)=>{let y=Math.floor(t/100),m=t%100+k;while(m>12){m-=12;y++}while(m<1){m+=12;y--}return y*100+m};
 function monthChoices(){const y=todayYear(),o=[];for(let m=1;m<=12;m++)o.push([ym(m,y),ymLabel(ym(m,y))]);return o}
@@ -1269,9 +1273,13 @@ function salarySheet(){
   if(!editableYear()){toast(year()+" ist abgeschlossen");return}
   const now=nowYM(),cur=salAt(now);
   formSheet({title:"Lohn",note:`Gilt ab ${MONTHS[now%100-1]}. Vergangene Monate behalten ihr Budget, der Jahreslohn rechnet die Änderung mit ein.`,
-    fields:[{k:"n",label:"Netto / Monat",type:"num",v:cur.netto,half:1},{k:"b",label:"Brutto / Monat",type:"num",v:cur.brutto||"",half:1}],
+    fields:[{k:"n",label:"Netto / Monat",type:"num",v:cur.netto,half:1},{k:"b",label:"Brutto / Monat",type:"num",v:cur.brutto||"",half:1},
+      {k:"m13",label:`13. Monatslohn ${todayYear()}, effektiv netto (leer = Dezemberlohn)`,type:"num",v:S.settings.ml13?.[todayYear()]??"",ph:"Schätzung "+chf(nettoAt(ym(12,todayYear())))}],
     onSave:x=>{if(!x.n){toast("Netto-Lohn eingeben");return false}
-      const s=JSON.parse(JSON.stringify(S.settings));s.salary=s.salary.filter(e=>e.from<now);s.salary.push({from:now,netto:r2(x.n),brutto:x.b==null||isNaN(x.b)?(+cur.brutto||0):r2(x.b)});
+      const s=JSON.parse(JSON.stringify(S.settings)),ty=todayYear();
+      if(x.m13==null||isNaN(x.m13)){if(s.ml13){delete s.ml13[ty];if(!Object.keys(s.ml13).length)delete s.ml13}}else s.ml13={...(s.ml13||{}),[ty]:r2(x.m13)};
+      const curN=r2(+cur.netto||0),curB=+cur.brutto||0,nb=x.b==null||isNaN(x.b)?curB:r2(x.b);
+      if(r2(x.n)!==curN||nb!==curB){s.salary=s.salary.filter(e=>e.from<now);s.salary.push({from:now,netto:r2(x.n),brutto:nb})}
       saveSettings(s);toast(`Lohn gespeichert · Budget ${MONTHS[now%100-1]}: CHF ${chf(nettoAt(now,s)-fixAt(now,s))}`)}})}
 
 function vermSheet(mk){const rows=S.verm?.rows||[];const last=rows[rows.length-1];let r=mk?rows.find(x=>x.m===mk):null;
