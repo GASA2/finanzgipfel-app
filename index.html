@@ -354,6 +354,24 @@ const extrasOf=(m,y=year())=>(S.months[key(m,y)]?.info||[]).filter(x=>x.ex&&+x.a
 const extraName=x=>!noPos(x.p)?x.p:x.n||"Extra-Einzahlung";
 const extraSum=(m,y=year())=>extrasOf(m,y).reduce((a,x)=>a+(+x.a||0),0);
 const extraByPos=(m1,m2,y=year())=>{const r={};for(let m=m1;m<=m2;m++)extrasOf(m,y).forEach(x=>{const k=extraName(x);r[k]=(r[k]||0)+(+x.a||0)});return r};
+/* Investieren: eine Fixkosten-Position, jeden Monat auf Anlagen aufgeteilt (gleich wie im Cockpit, siehe FORMAT.md).
+   settings.invest={fix:id der Position,to:[Anlagen],from:JJJJMM}; months[..].inv={Anlage:Betrag}. Fehlt die Aufteilung,
+   gilt die des Vormonats (im gleichen Verhältnis), sonst alles an die erste Anlage. Summe = Betrag der Position. */
+/* Ohne settings.invest gilt die monatliche Position mit dem Namen «Investieren» (ab ihrem ersten Betrag). */
+const invCfg=()=>{const s=S.settings,c=s?.invest;if(c&&c.fix&&(s.fix||[]).some(f=>f.id===c.fix))return{to:[],...c};
+  const f=(s?.fix||[]).find(x=>/^investieren$/i.test((x.n||"").trim()));return f?{fix:f.id,to:[],from:Math.min(...(f.h||[{from:0}]).map(e=>e.from))}:null};
+const invTargets=()=>{const c=invCfg(),s=new Set((c&&c.to)||[]);
+  if(c)(S.settings.fix||[]).forEach(f=>{if(f.id!==c.fix&&f.t==="Sparen & Anlegen"&&!valAt(f.h,c.from)&&(f.h||[]).some(e=>e.from<c.from&&+e.a))s.add(f.n)});Object.keys(S.months).sort().forEach(k=>Object.keys(S.months[k].inv||{}).forEach(n=>s.add(n)));return[...s]};
+const invFix=()=>{const c=invCfg();return c?(S.settings.fix||[]).find(f=>f.id===c.fix)||null:null};
+const prevYM=t=>t%100===1?t-89:t-1;
+function invSplitAt(t){const c=invCfg(),f=invFix();if(!f)return null;const total=r2(valAt(f.h,t)),out={};if(!total)return out;
+  let src=null;for(let k=t,n=0;n<240&&k>=(c.from||0);k=prevYM(k),n++){const d=S.months[key(k%100,Math.floor(k/100))];if(d&&d.inv&&Object.values(d.inv).some(v=>+v>0)){src=d.inv;break}}
+  const names=src?Object.keys(src).filter(k=>+src[k]>0):[],sm=names.reduce((a,k)=>a+ +src[k],0);
+  if(!sm){if(c.to[0])out[c.to[0]]=total;return out}
+  let rest=total;names.forEach((k,i)=>{const v=i===names.length-1?r2(rest):r2(total*+src[k]/sm);out[k]=v;rest-=v});return out}
+function fixLinesAt(t){const iv=invFix(),sp=iv?invSplitAt(t):null,out=[];
+  (S.settings.fix||[]).forEach(f=>{if(f===iv&&sp&&Object.keys(sp).length)Object.entries(sp).forEach(([n,a])=>out.push({n,t:f.t,a,inv:true}));else out.push({n:f.n,t:f.t,a:valAt(f.h,t)})});return out}
+const DEPOT_LABEL="Geld aus Depot-Verkauf",isDepotSonder=s=>s.q==="depot";
 const TAX_ART={kanton:"Gemeinde & Kanton",bund:"Bundessteuer"};
 const taxPosNames=()=>[...(S.settings?.fix||[]).filter(f=>f.t==="Steuern").map(f=>f.n),"Steuern"];
 const isTaxInfo=x=>!!x&&taxPosNames().some(n=>String(n).toLowerCase()===String(x.p||"").toLowerCase());
@@ -389,7 +407,7 @@ function allCostTotals(y=year(),withSavings=true){const c=Math.min(curMonth(y),1
   const add=(n,v,kind)=>{if(!v)return;t[n]=t[n]||{v:0,kind};t[n].v+=v};
   for(let m=1;m<=c;m++)entries(m,y).forEach(e=>add(e.c,+e.a||0,"var"));
   for(let m=1;m<=12;m++){
-    (s.fix||[]).forEach(f=>{if(!withSavings&&SAVING_TYPES.includes(f.t))return;add(f.n,valAt(f.h,ym(m,y)),"fix")});
+    fixLinesAt(ym(m,y)).forEach(f=>{if(!withSavings&&SAVING_TYPES.includes(f.t))return;add(f.n,f.a,"fix")});
     (s.fixYear||[]).forEach(f=>{if(!withSavings&&SAVING_TYPES.includes(f.t))return;add(f.n,valAt(f.h,ym(m,y))/12,"fix")})}
   const tx=(s.fix||[]).find(f=>f.t==="Steuern");if(tx)add(tx.n,nettoAt(ym(12,y)),"fix");
   if(withSavings)Object.entries(extraByPos(1,12,y)).forEach(([n,v])=>add(n,v,"fix"));
@@ -595,6 +613,21 @@ function vHome(){
   </div></section>
 `}
 
+function invCardHtml(m){const c=invCfg(),f=invFix(),t=ym(m);if(!c||!f||t<(c.from||0))return"";
+  const total=valAt(f.h,t),sp=invSplitAt(t)||{},own=!!S.months[key(m)]?.inv;if(!total)return"";
+  return`<section class="card"><button class="li" id="invEdit" style="padding:0"><div class="grow"><h2 class="dh" style="margin:0">${esc(f.n)}</h2>
+    <div class="small muted">${Object.keys(sp).length?Object.entries(sp).map(([n,a])=>esc(n)+" "+chf(a)).join(" · ")+(own?"":" · wie Vormonat"):"Noch nicht aufgeteilt · antippen"}</div></div><span class="amt">${chf(total)}</span></button></section>`}
+function invSheet(m){const c=invCfg(),f=invFix();if(!c||!f)return;const t=ym(m),total=r2(valAt(f.h,t)),sp=invSplitAt(t)||{},own=!!S.months[key(m)]?.inv;
+  const names=[...new Set([...invTargets(),...Object.keys(sp)])];
+  formSheet({title:f.n+" im "+MONTHS[m-1],note:`Wohin die ${chf(total)} CHF aus den Fixkosten diesen Monat gehen. Die Summe muss genau ${chf(total)} sein.${own||!Object.keys(sp).length?"":" Noch nichts eingetragen: es gilt die Aufteilung vom Vormonat."}`,
+    fields:[...names.map((n,i)=>({k:"a"+i,label:n,type:"num",v:sp[n]?r2(sp[n]):0,half:1})),{k:"nn",label:"Neue Anlage",ph:"Name",half:1},{k:"na",label:"Betrag",type:"num",ph:"0",half:1}],
+    onSave:v=>{const o={};let bad=false;names.forEach((n,i)=>{const a=v["a"+i];if(a==null)return;if(isNaN(a)||a<0)bad=true;else if(a)o[n]=r2(a)});
+      if(v.na!=null){if(!v.nn||isNaN(v.na)||v.na<0)bad=true;else if(v.na)o[v.nn]=r2((o[v.nn]||0)+v.na)}
+      const sm=r2(Object.values(o).reduce((a,b)=>a+b,0));
+      if(bad){lastSave=0;toast("Ungültiger Betrag");return false}
+      if(Math.abs(sm-total)>=.005){lastSave=0;toast(`Summe ${chf(sm)}: ${sm<total?"es fehlen":"zu viel"} ${chf(Math.abs(total-sm))}`);return false}
+      const doc=monthDoc(m);doc.inv=o;saveMonth(m,doc);toast("Aufteilung gespeichert")},
+    ...(own?{deleteLabel:"Wie Vormonat",onDelete:()=>{const doc=monthDoc(m);delete doc.inv;saveMonth(m,doc);toast("Gilt wieder wie Vormonat")}}:{})})}
 function vMonth(){
   const m=S.mKey,b=budgetFor(m),sc=spentCats(m),ss=spentSonder(m),sp=sc+ss,[cls,txt]=status(m);
   const cats=catTotals([m]),max=cats[0]?.[1]||1;
@@ -626,10 +659,11 @@ function vMonth(){
     ${Object.keys(days).sort((a,b)=>b-a).map(d=>{const t0=today(),isT=year()===t0.getFullYear()&&m===t0.getMonth()+1&&+d===t0.getDate(),isY=year()===t0.getFullYear()&&m===t0.getMonth()+1&&+d===t0.getDate()-1,fut=new Date(year(),m-1,+d)>new Date(t0.getFullYear(),t0.getMonth(),t0.getDate());return`<div class="day${fut?" plan":""}"><div class="day-h${isT?" today":""}"><span>${isT?"Heute":isY?"Gestern":wd(+d)}<span class="dt">${d}. ${MONTHS[m-1]}</span>${fut?'<span class="pill idle" style="margin-left:8px;font-size:11px;padding:2px 7px">geplant</span>':""}</span><span class="tot">${chf(days[d].reduce((a,e)=>a+e.a,0))}</span></div><div class="list">
       ${days[d].map(e=>`<button class="li" data-entry="${e.id}"><span class="sw" style="background:${catColor(e.c)}"></span><div class="grow"><div class="t">${esc(e.c)}</div>${e.n?`<div class="small note">${esc(e.n)}</div>`:""}</div><span class="amt">${chf(e.a)}</span></button>`).join("")}</div></div>`}).join("")||'<div class="empty">Tippe auf + um die erste Ausgabe zu erfassen</div>'}
   </section>
+  ${invCardHtml(m)}
   <details class="card" data-k="sonder" ${S.open.sonder?"open":""}><summary><div style="min-width:0"><h2 class="dh">Sonderpositionen</h2><div class="small muted">${sonder(m).length?sonder(m).length+" · Total "+chf(spentSonder(m)):"Keine"}</div></div></summary>
     <button class="link" id="addSonder" style="margin:8px 0 4px">+ Hinzufügen</button>
-    <div class="small muted" style="margin-bottom:4px">Einmaliges, zählt im Total. „Geld von Hobbykonto“ gleicht eine erfasste Ausgabe aus, die du mit dem Hobbykonto bezahlst.</div><div class="list">
-    ${sonder(m).map(s=>`<button class="li" data-sonder="${s.id}"><div class="grow"><div class="t">${esc(s.l)}</div>${s.h?'<div class="small muted">vom Hobbykonto</div>':""}</div><span class="amt ${s.a<0?"neg":""}">${chf(s.a)}</span></button>`).join("")||'<div class="small muted" style="padding:8px 0">Keine</div>'}
+    <div class="small muted" style="margin-bottom:4px">Einmaliges, zählt im Total. „Geld von Hobbykonto“ oder „Geld aus Depot-Verkauf“ gleicht eine erfasste Ausgabe aus, die du damit bezahlst.</div><div class="list">
+    ${sonder(m).map(s=>`<button class="li" data-sonder="${s.id}"><div class="grow"><div class="t">${esc(s.l)}</div>${s.h?'<div class="small muted">vom Hobbykonto</div>':isDepotSonder(s)?'<div class="small muted">aus Depot-Verkauf</div>':""}</div><span class="amt ${s.a<0?"neg":""}">${chf(s.a)}</span></button>`).join("")||'<div class="small muted" style="padding:8px 0">Keine</div>'}
   </div></details>
   <details class="card" data-k="info" ${S.open.info?"open":""}><summary><div style="min-width:0"><h2 class="dh">Rechnungen &amp; Einzahlungen</h2><div class="small muted">${(()=>{const ex=dueList(m).filter(d=>!d.paid.length).length;return(infos(m).length?infos(m).length+" Rechnungen · "+chf(infos(m).reduce((a,x)=>a+(+x.a||0),0))+" · nur Info":"Keine")+(ex?` · <span style="color:var(--warn)">${ex} erwartet</span>`:"")})()}</div></div></summary>
     <button class="link" id="addInfo" style="margin:8px 0 4px">+ Hinzufügen</button><button class="link" id="addTax" style="margin:8px 0 4px 16px">+ Steuer</button>
@@ -768,7 +802,7 @@ function aboList(){const now=nowYM(),t0=new Date(today().getFullYear(),today().g
     const change=pays.length>1&&Math.abs(pays[0].a-pays[1].a)>.009?r2(pays[0].a-pays[1].a):0;
     out.push({f,l,yearly,cur,perMonth,perYear,pays,last,next,days:next?Math.round((next-t0)/864e5):null,change,ended,paidAfterEnd,endsAt,mark:aboCfg(f).mark||"keep"})}));
   return out.sort((a,b)=>b.perYear-a.perYear)}
-const APP_VERSION="2.1";
+const APP_VERSION="2.2";
 const ymLabel=(t,short)=>(short?MSHORT:MONTHS)[t%100-1]+" "+Math.floor(t/100);
 const ymAdd=(t,k)=>{let y=Math.floor(t/100),m=t%100+k;while(m>12){m-=12;y++}while(m<1){m+=12;y--}return y*100+m};
 function monthChoices(){const y=todayYear(),o=[];for(let m=1;m<=12;m++)o.push([ym(m,y),ymLabel(ym(m,y))]);return o}
@@ -861,7 +895,7 @@ function dayTotals(y=year()){const t={};for(let m=1;m<=12;m++)entries(m,y).forEa
    left shows its breakdown on the right (fixed costs as planned per month, everyday budget as the average
    of the closed months). */
 function flowChart(){const y=year(),m=openM(),t=ym(m),net=nettoAt(t),s0=S.settings;if(!net)return"";
-  const per=f=>valAt(f.h,t),items=[...(s0.fix||[]).map(f=>({n:f.n,t:f.t,v:per(f)})),...(s0.fixYear||[]).map(f=>({n:f.n,t:f.t,v:per(f)/12}))].filter(x=>x.v>0);
+  const per=f=>valAt(f.h,t),items=[...fixLinesAt(t).map(f=>({n:f.n,t:f.t,v:f.a})),...(s0.fixYear||[]).map(f=>({n:f.n,t:f.t,v:per(f)/12}))].filter(x=>x.v>0);
   const exM=extraByPos(m,m,y),exSum=Object.values(exM).reduce((a,b)=>a+b,0);
   Object.keys(exM).forEach(k=>{const it=items.find(x=>x.n===k&&SAVING_TYPES.includes(x.t));if(it){it.v+=exM[k];it.ex=exM[k]}else items.push({n:k,t:SAVING_TYPES[0],v:exM[k],ex:exM[k]})});
   const grp=x=>SAVING_TYPES.includes(x.t)?"Sparen & Vorsorge":x.t==="Steuern"?"Steuern":"Fixkosten";
@@ -1068,7 +1102,7 @@ function bindView(v){
     b.onclick=()=>{if(Date.now()-(b._lp||0)<900)return;const x=e();if(x)entrySheet(S.mKey,{...x,_m:S.mKey})}});
   on("[data-wr]",b=>{if(S.wRange===b.dataset.wr)return;S.wRange=b.dataset.wr;render();if(calm())return;const v=$("#view");v.classList.add("reanim");clearTimeout(v._ra);v._ra=setTimeout(()=>v.classList.remove("reanim"),1500)});
   on("[data-top]",b=>{S.topMode=b.dataset.top;render()});
-  on("#addSonder",()=>sonderSheet(S.mKey));
+  on("#addSonder",()=>sonderSheet(S.mKey));on("#invEdit",()=>invSheet(S.mKey));
   on("#addInfo",()=>infoSheet(S.mKey));on("#addTax",()=>taxSheet(S.mKey));on("#addTaxPlan",()=>taxSheet(Math.min(Math.max(curMonth(),1),12)));
   on("[data-due]",b=>{const[mm,id]=b.dataset.due.split(":"),m2=+mm,d=dueList(m2).find(z=>z.f.id===id);if(!d)return;
     if(d.paid.length)infoSheet(m2,d.paid[0]);else infoSheet(m2,null,{n:d.f.n,a:d.per,p:d.f.n})});
@@ -1192,8 +1226,9 @@ const HOBBY_LABEL="Geld von Hobbykonto",REFUND_LABEL="Rückerstattung";
 function sonderSheet(m,s){
   let kind="hobby",text="";
   if(s){if(s.h){kind="hobby";text=s.l.replace(/^Geld von Hobbykonto\s*[–-]?\s*/i,"")}
+    else if(isDepotSonder(s)){kind="depot";text=s.l.replace(/^Geld aus Depot-Verkauf\s*[–-]?\s*/i,"")}
     else if(/^Rückerstattung/i.test(s.l)){kind="refund";text=s.l.replace(/^Rückerstattung\s*/i,"")}else{kind="other";text=s.l}}
-  const kinds=[["hobby",HOBBY_LABEL],["refund",REFUND_LABEL],["other","Andere"]];
+  const kinds=[["hobby",HOBBY_LABEL],["depot",DEPOT_LABEL],["refund",REFUND_LABEL],["other","Andere"]];
   openSheet(`<h3>${s?"Sonderposition":"Neue Sonderposition"}</h3>
     <div class="fields">
       <div class="field wide"><label for="sKind">Art</label><select id="sKind">${kinds.map(([k,l])=>`<option value="${k}" ${k===kind?"selected":""}>${l}</option>`).join("")}</select></div>
@@ -1204,15 +1239,15 @@ function sonderSheet(m,s){
     const k=()=>el.querySelector("#sKind").value;
     const upd=()=>{const v=k();
       el.querySelector("#sTextL").textContent=v==="other"?"Bezeichnung":"Beschreibung (optional)";
-      el.querySelector("#sText").placeholder=v==="hobby"?"z. B. Konzert":v==="refund"?"z. B. von Pascal Geburtstag":"z. B. Mehr Ausgaben vom Vormonat";
+      el.querySelector("#sText").placeholder=v==="hobby"?"z. B. Konzert":v==="depot"?"z. B. Drohne":v==="refund"?"z. B. von Pascal Geburtstag":"z. B. Mehr Ausgaben vom Vormonat";
       el.querySelector("#sAmtL").textContent=v==="other"?"Betrag CHF (Einnahme = minus)":"Betrag CHF";
-      el.querySelector("#sHint").textContent=v==="hobby"?"Für eine Ausgabe, die du in diesem Monat erfasst hast und mit dem Hobbykonto bezahlst. Der Betrag wird dem Monat gutgeschrieben, das Hobbykonto sinkt um die Ausgabe.":v==="refund"?"Wird dem Monat gutgeschrieben.":"Plus = zusätzliche Ausgabe, minus = Einnahme."};
+      el.querySelector("#sHint").textContent=v==="hobby"?"Für eine Ausgabe, die du in diesem Monat erfasst hast und mit dem Hobbykonto bezahlst. Der Betrag wird dem Monat gutgeschrieben, das Hobbykonto sinkt um die Ausgabe.":v==="depot"?"Für eine Ausgabe, die du in diesem Monat erfasst hast und mit Geld aus verkauften Aktien bezahlst. Der Betrag wird dem Monat gutgeschrieben, das Budget wird nicht belastet. Das Cockpit zeigt die Entnahme beim Depot.":v==="refund"?"Wird dem Monat gutgeschrieben.":"Plus = zusätzliche Ausgabe, minus = Einnahme."};
     el.querySelector("#sKind").onchange=upd;upd();
     el.querySelector("#sSave").onclick=()=>{if(!once())return;const v=k(),t=el.querySelector("#sText").value.trim(),a=numIn(el.querySelector("#sAmt").value);
       if(isNaN(a)||!a){toast("Betrag eingeben");return}if(v==="other"&&!t){toast("Bezeichnung eingeben");return}
-      const it={id:s?.id||uid(),
-        l:v==="hobby"?HOBBY_LABEL+(t?" – "+t:""):v==="refund"?REFUND_LABEL+(t?" "+t:""):t,
-        a:v==="other"?r2(a):-Math.abs(r2(a)),h:v==="hobby"};
+      const it={...(s||{}),id:s?.id||uid(),
+        l:v==="hobby"?HOBBY_LABEL+(t?" – "+t:""):v==="depot"?DEPOT_LABEL+(t?" – "+t:""):v==="refund"?REFUND_LABEL+(t?" "+t:""):t,
+        a:v==="other"?r2(a):-Math.abs(r2(a)),h:v==="hobby"};if(v==="depot")it.q="depot";else delete it.q;
       const doc=monthDoc(m);const i=doc.sonder.findIndex(y=>y.id===it.id);if(i>=0)doc.sonder[i]=it;else doc.sonder.push(it);saveMonth(m,doc);closeSheet();toast("Gespeichert")};
     const d=el.querySelector("#sDel");if(d)d.onclick=()=>{if(!d.dataset.sure){d.dataset.sure=1;d.textContent="Wirklich?";return}
       const doc=monthDoc(m);doc.sonder=doc.sonder.filter(y=>y.id!==s.id);saveMonth(m,doc);closeSheet();toast("Gelöscht")};
@@ -1237,7 +1272,7 @@ function fixSheet(list,id){
         for(const k of Object.keys(S.months)){const d=S.months[k],inf=d.info||[];if(!inf.some(b=>b.p===f.n))continue;
           const nd={...d,info:inf.map(b=>b.p===f.n?{...b,p:x.n,n:b.n===f.n?x.n:b.n}:b)};S.months[k]=nd;setTimeout(()=>write("months/"+k,nd),0)}}
       if(f){const it=s[list].find(z=>z.id===id);it.n=x.n;it.t=x.t;if(yearly){if(x.due.length)it.due=x.due;else delete it.due}if(!noAmt&&(a!==valAt(it.h,from)||it.h.some(e=>e.from>from))){it.h=it.h.filter(e=>e.from<from);it.h.push({from,a})}}
-      else s[list].push({id:uid(),n:x.n,t:x.t,h:[{from,a}],...(yearly&&x.due.length?{due:x.due}:{})});
+      const nid=f?f.id:uid();if(!f)s[list].push({id:nid,n:x.n,t:x.t,h:[{from,a}],...(yearly&&x.due.length?{due:x.due}:{})});
       saveSettings(s);toast(`Gespeichert ab ${ymLabel(from)} · Budget ${MONTHS[now%100-1]}: CHF ${chf(nettoAt(now,s)-fixAt(now,s))}`)},
     deleteLabel:usedBefore?"Kündigen":"Löschen",
     onDelete:f&&!ended?v=>{const from=+v.from||now,s=JSON.parse(JSON.stringify(S.settings)),it=s[list].find(z=>z.id===id);
