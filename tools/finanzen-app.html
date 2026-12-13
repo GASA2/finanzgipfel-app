@@ -656,10 +656,6 @@ function vMonth(){
       return`<button class="li${on?" sel":""}" data-cf="${esc(n)}"><span class="sw" style="background:${col}"></span><div class="grow"><div class="row between"><span class="t">${esc(n)} <span class="small muted" style="font-weight:400">${pct(sc?v/sc:0)}</span></span><span class="amt">${chf(v)}</span></div>
         <div class="row" style="gap:8px;margin-top:6px"><div class="bar" style="flex:1"><i style="width:${Math.max(0,v/max*100)}%;background:${col}"></i></div>${cmp}</div></div></button>`}).join("")||'<div class="empty">Noch keine Ausgaben in diesem Monat</div>'}
   </div></section>
-  <section class="card" id="entriesCard"><div class="sec-h"><h2>Einträge</h2>${S.catFilter?`<button class="chip" id="cfClear" aria-label="Filter entfernen"><span class="sw" style="background:${catColor(S.catFilter)}"></span>${esc(S.catFilter)} · ${es.length} ✕</button>`:`<span class="small muted">${es.length}</span>`}</div>
-    ${Object.keys(days).sort((a,b)=>b-a).map(d=>{const t0=today(),isT=year()===t0.getFullYear()&&m===t0.getMonth()+1&&+d===t0.getDate(),isY=year()===t0.getFullYear()&&m===t0.getMonth()+1&&+d===t0.getDate()-1,fut=new Date(year(),m-1,+d)>new Date(t0.getFullYear(),t0.getMonth(),t0.getDate());return`<div class="day${fut?" plan":""}"><div class="day-h${isT?" today":""}"><span>${isT?"Heute":isY?"Gestern":wd(+d)}<span class="dt">${d}. ${MONTHS[m-1]}</span>${fut?'<span class="pill idle" style="margin-left:8px;font-size:11px;padding:2px 7px">geplant</span>':""}</span><span class="tot">${chf(days[d].reduce((a,e)=>a+e.a,0))}</span></div><div class="list">
-      ${days[d].map(e=>`<button class="li" data-entry="${e.id}"><span class="sw" style="background:${catColor(e.c)}"></span><div class="grow"><div class="t">${esc(e.c)}</div>${e.n?`<div class="small note">${esc(e.n)}</div>`:""}</div><span class="amt">${chf(e.a)}</span></button>`).join("")}</div></div>`}).join("")||'<div class="empty">Tippe auf + um die erste Ausgabe zu erfassen</div>'}
-  </section>
   ${invCardHtml(m)}
   <details class="card" data-k="sonder" ${S.open.sonder?"open":""}><summary><div style="min-width:0"><h2 class="dh">Sonderpositionen</h2><div class="small muted">${sonder(m).length?sonder(m).length+" · Total "+chf(spentSonder(m)):"Keine"}</div></div></summary>
     <button class="link" id="addSonder" style="margin:8px 0 4px">+ Hinzufügen</button>
@@ -672,7 +668,11 @@ function vMonth(){
     ${infos(m).slice().sort((a,b)=>a.d-b.d).map(x=>`<button class="li" data-info="${x.id}"><div class="grow"><div class="t">${esc(x.n||x.p||"Rechnung")}</div><div class="small muted">${x.d}. ${MSHORT[m-1]}${x.p&&x.p!==x.n&&!noPos(x.p)?" · "+esc(x.p):""}${infoTag(x,m)}</div>${offDue(x,m)?`<div class="small" style="color:var(--warn)">${MONTHS[m-1]} ist bei dieser Position nicht als Rechnungsmonat markiert</div>`:""}</div><span class="amt">${chf(x.a)}</span></button>`).join("")||(dueList(m).some(d=>!d.paid.length)?"":'<div class="small muted" style="padding:8px 0">Keine</div>')}
     ${dueList(m).filter(d=>!d.paid.length).map(d=>`<button class="li" data-due="${m}:${esc(d.f.id)}" style="opacity:.6"><div class="grow"><div class="t">${esc(d.f.n)}</div><div class="small muted">erwartet · ${dueSub(d)} · antippen zum Eintragen</div></div><span class="amt">${chf(d.per)}</span></button>`).join("")}
     ${infos(m).length?`<div class="li"><span class="grow"><b>Summe</b> <span class="small muted">nur Info</span></span><span class="amt">${chf(infos(m).reduce((a,x)=>a+(+x.a||0),0))}</span></div>`:""}
-  </div></details>`}
+  </div></details>
+  <section class="card" id="entriesCard"><div class="sec-h"><h2>Einträge</h2>${S.catFilter?`<button class="chip" id="cfClear" aria-label="Filter entfernen"><span class="sw" style="background:${catColor(S.catFilter)}"></span>${esc(S.catFilter)} · ${es.length} ✕</button>`:`<span class="small muted">${es.length}</span>`}</div>
+    ${Object.keys(days).sort((a,b)=>b-a).map(d=>{const t0=today(),isT=year()===t0.getFullYear()&&m===t0.getMonth()+1&&+d===t0.getDate(),isY=year()===t0.getFullYear()&&m===t0.getMonth()+1&&+d===t0.getDate()-1,fut=new Date(year(),m-1,+d)>new Date(t0.getFullYear(),t0.getMonth(),t0.getDate());return`<div class="day${fut?" plan":""}"><div class="day-h${isT?" today":""}"><span>${isT?"Heute":isY?"Gestern":wd(+d)}<span class="dt">${d}. ${MONTHS[m-1]}</span>${fut?'<span class="pill idle" style="margin-left:8px;font-size:11px;padding:2px 7px">geplant</span>':""}</span><span class="tot">${chf(days[d].reduce((a,e)=>a+e.a,0))}</span></div><div class="list">
+      ${days[d].map(e=>`<button class="li" data-entry="${e.id}"><span class="sw" style="background:${catColor(e.c)}"></span><div class="grow"><div class="t">${esc(e.c)}</div>${e.n?`<div class="small note">${esc(e.n)}</div>`:""}</div><span class="amt">${chf(e.a)}</span></button>`).join("")}</div></div>`}).join("")||'<div class="empty">Tippe auf + um die erste Ausgabe zu erfassen</div>'}
+  </section>`}
 
 function wChart(rows){
   if(rows.length<2)return"";const W=340,H=170,pl=44,pr=10,pt=12,pb=24;
@@ -802,7 +802,7 @@ function aboList(){const now=nowYM(),t0=new Date(today().getFullYear(),today().g
     const change=pays.length>1&&Math.abs(pays[0].a-pays[1].a)>.009?r2(pays[0].a-pays[1].a):0;
     out.push({f,l,yearly,cur,perMonth,perYear,pays,last,next,days:next?Math.round((next-t0)/864e5):null,change,ended,paidAfterEnd,endsAt,mark:aboCfg(f).mark||"keep"})}));
   return out.sort((a,b)=>b.perYear-a.perYear)}
-const APP_VERSION="2.5";
+const APP_VERSION="2.6";
 const ymLabel=(t,short)=>(short?MSHORT:MONTHS)[t%100-1]+" "+Math.floor(t/100);
 const ymAdd=(t,k)=>{let y=Math.floor(t/100),m=t%100+k;while(m>12){m-=12;y++}while(m<1){m+=12;y--}return y*100+m};
 function monthChoices(){const y=todayYear(),o=[];for(let m=1;m<=12;m++)o.push([ym(m,y),ymLabel(ym(m,y))]);return o}
