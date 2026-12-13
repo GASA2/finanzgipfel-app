@@ -347,7 +347,7 @@ function hobby(y=year()){const hs=S.settings?.hobbyStart||{};let start;
   return{start,manual:hs[y]!=null,sur,taken,now:start+sur-taken}}
 function byType(t){const s=S.settings,map={};(s.fix||[]).forEach(f=>{map[f.t||"Sonstiges"]=(map[f.t||"Sonstiges"]||0)+valAt(f.h,t)});(s.fixYear||[]).forEach(f=>{map[f.t||"Sonstiges"]=(map[f.t||"Sonstiges"]||0)+valAt(f.h,t)/12});return map}
 /* Extra-Einzahlungen und Steuern: gleiche Felder und gleiche Rechnung wie im Finanzaufstieg-Cockpit (siehe FORMAT.md).
-   info-Eintrag mit ex=true: zusätzliche Einzahlung über den Dauerauftrag hinaus. Zählt als gespart, wird von nichts abgezogen.
+   info-Eintrag mit ex=true: zusätzliche Einzahlung über den Dauerauftrag hinaus (umgeschichtetes Erspartes). Zählt nicht in der Sparquote, wird von nichts abgezogen.
    Steuer-Eintrag (Position vom Typ "Steuern"): ty=Steuerjahr, art="kanton"|"bund", soll=Betrag auf der Rechnung,
    negativer Betrag = Rückzahlung. Fehlen die Felder, werden sie aus Notiz und Datum abgeleitet. */
 const noPos=p=>!p||/^– keine/.test(p);
@@ -411,7 +411,6 @@ function allCostTotals(y=year(),withSavings=true){const c=Math.min(curMonth(y),1
     fixLinesAt(ym(m,y)).forEach(f=>{if(!withSavings&&SAVING_TYPES.includes(f.t))return;add(f.n,f.a,"fix")});
     (s.fixYear||[]).forEach(f=>{if(!withSavings&&SAVING_TYPES.includes(f.t))return;add(f.n,valAt(f.h,ym(m,y))/12,"fix")})}
   const tx=(s.fix||[]).find(f=>f.t==="Steuern");if(tx)add(tx.n,ml13Of(y),"fix");
-  if(withSavings)Object.entries(extraByPos(1,12,y)).forEach(([n,v])=>add(n,v,"fix"));
   return Object.entries(t).map(([n,o])=>[n,o.v,o.kind]).filter(x=>Math.abs(x[1])>.004).sort((a,b)=>b[1]-a[1])}
 
 /* ---------- writes (one at a time per document) ---------- */
@@ -575,7 +574,7 @@ function vHome(){
   const y=year(),c=curMonth(),m=openM(),b=budgetFor(m),sp=spent(m),left=b-sp;
   const t=today();const dLeft=c===m?daysIn(m)-t.getDate()+1:daysIn(m);const warnDay=+(S.settings.warnDay??20);const lowDay=c===m&&left>0&&warnDay>0&&left/dLeft<warnDay;
   const h=hobby();const tm=ym(m),bt=byType(tm),net=nettoAt(tm);
-  const sparen=(bt["Sparen & Anlegen"]||0)+(bt["Vorsorge (3. Säule)"]||0),sparEx=extraSum(m);/* Sparquote ohne Extra-Einzahlungen (Geld meist schon gespart), wie im Cockpit */
+  const sparen=(bt["Sparen & Anlegen"]||0)+(bt["Vorsorge (3. Säule)"]||0);/* Sparquote = nur Daueraufträge; Extra-Einzahlungen sind umgeschichtetes Erspartes, wie im Cockpit */
   const rows=S.verm?.rows||[],last=rows[rows.length-1],prev=rows[rows.length-2];
   let bY=0,sY=0;for(let i=1;i<=Math.min(c,12);i++){bY+=budgetFor(i);sY+=spent(i)}
   const top=catTotals([...Array(12)].map((_,i)=>i+1)).slice(0,6),topMax=top[0]?.[1]||1;
@@ -597,7 +596,7 @@ function vHome(){
   <div class="grid2">
     <button class="tile" data-go="plan"><span class="label">Hobbykonto</span><span class="mid">${chf(h.now,0)}</span><span class="small muted">Start ${chf(h.start,0)} + ${chf(h.sur,0)} − ${chf(h.taken,0)}</span></button>
     <button class="tile" data-go="wealth"><span class="label">Vermögen</span><span class="mid pv">${last?pvc(last.t,0):"–"}</span><span class="small muted pv">${last&&prev?`${last.t-prev.t>=0?"+":""}${pvc(last.t-prev.t,0)} zum Vormonat`:""}</span></button>
-    <div class="tile"><span class="label">Sparquote Monat</span><span class="mid">${pct(net?sparen/net:0)}</span><span class="small muted">${chf(sparen,0)} von ${chf(net,0)} Netto${sparEx>0.5?` · dazu Extra ${chf(sparEx,0)}`:""}</span><span class="small" style="margin-top:4px">Ø ${y}: <b>${(()=>{let sv=0,nt=0;for(let i=1;i<=Math.min(Math.max(c,1),12);i++){const b2=byType(ym(i));sv+=(b2["Sparen & Anlegen"]||0)+(b2["Vorsorge (3. Säule)"]||0);nt+=nettoAt(ym(i))}return nt?(sv/nt*100).toFixed(1).replace(".",",")+" %":"–"})()}</b></span></div>
+    <div class="tile"><span class="label">Sparquote Monat</span><span class="mid">${pct(net?sparen/net:0)}</span><span class="small muted">${chf(sparen,0)} von ${chf(net,0)} Netto</span><span class="small" style="margin-top:4px">Ø ${y}: <b>${(()=>{let sv=0,nt=0;for(let i=1;i<=Math.min(Math.max(c,1),12);i++){const b2=byType(ym(i));sv+=(b2["Sparen & Anlegen"]||0)+(b2["Vorsorge (3. Säule)"]||0);nt+=nettoAt(ym(i))}return nt?(sv/nt*100).toFixed(1).replace(".",",")+" %":"–"})()}</b></span></div>
     <div class="tile"><span class="label">Jahr bisher</span><span class="mid">${chf(sY,0)}</span><span class="small muted">von ${chf(bY,0)} Budget · ${pct(bY?sY/bY:0)}</span></div>
   </div>
   ${dueCard()}
@@ -802,7 +801,7 @@ function aboList(){const now=nowYM(),t0=new Date(today().getFullYear(),today().g
     const change=pays.length>1&&Math.abs(pays[0].a-pays[1].a)>.009?r2(pays[0].a-pays[1].a):0;
     out.push({f,l,yearly,cur,perMonth,perYear,pays,last,next,days:next?Math.round((next-t0)/864e5):null,change,ended,paidAfterEnd,endsAt,mark:aboCfg(f).mark||"keep"})}));
   return out.sort((a,b)=>b.perYear-a.perYear)}
-const APP_VERSION="2.7";
+const APP_VERSION="2.8";
 const ymLabel=(t,short)=>(short?MSHORT:MONTHS)[t%100-1]+" "+Math.floor(t/100);
 const ymAdd=(t,k)=>{let y=Math.floor(t/100),m=t%100+k;while(m>12){m-=12;y++}while(m<1){m+=12;y--}return y*100+m};
 function monthChoices(){const y=todayYear(),o=[];for(let m=1;m<=12;m++)o.push([ym(m,y),ymLabel(ym(m,y))]);return o}
@@ -896,7 +895,7 @@ function dayTotals(y=year()){const t={};for(let m=1;m<=12;m++)entries(m,y).forEa
    of the closed months). */
 function flowChart(){const y=year(),m=openM(),t=ym(m),net=nettoAt(t),s0=S.settings;if(!net)return"";
   const per=f=>valAt(f.h,t),items=[...fixLinesAt(t).map(f=>({n:f.n,t:f.t,v:f.a})),...(s0.fixYear||[]).map(f=>({n:f.n,t:f.t,v:per(f)/12}))].filter(x=>x.v>0);
-  const exM=extraByPos(m,m,y),exSum=Object.values(exM).reduce((a,b)=>a+b,0);
+  const exM={},exSum=0;/* nur der Lohn: Extra-Einzahlungen sind umgeschichtetes Erspartes */
   Object.keys(exM).forEach(k=>{const it=items.find(x=>x.n===k&&SAVING_TYPES.includes(x.t));if(it){it.v+=exM[k];it.ex=exM[k]}else items.push({n:k,t:SAVING_TYPES[0],v:exM[k],ex:exM[k]})});
   const grp=x=>SAVING_TYPES.includes(x.t)?"Sparen & Vorsorge":x.t==="Steuern"?"Steuern":"Fixkosten";
   const sum=g=>items.filter(x=>grp(x)===g).reduce((a,x)=>a+x.v,0);
@@ -1167,7 +1166,7 @@ function dueCard(){if(!editableYear())return"";const c=curMonth();if(c<1||c>12)r
 const infos=(m,y=year())=>S.months[key(m,y)]?.info||[];
 function infoSheet(m,x,pre){const names=[...(S.settings.fix||[]),...(S.settings.fixYear||[])].map(f=>f.n);if(x?.p&&!names.includes(x.p)&&x.p!==NO_FIX)names.push(x.p);names.push(NO_FIX);
   const t=today(),defDay=year()===t.getFullYear()&&m===t.getMonth()+1?t.getDate():1;
-  formSheet({title:x?"Rechnung / Einzahlung":"Neue Rechnung / Einzahlung",note:"Nur zur Info. Zählt nicht im Budget. Extra-Einzahlung = einmalig mehr als der Dauerauftrag, z. B. 500 an Degiro. Zählt als gespart, wird von nichts abgezogen.",fields:[
+  formSheet({title:x?"Rechnung / Einzahlung":"Neue Rechnung / Einzahlung",note:"Nur zur Info. Zählt nicht im Budget. Extra-Einzahlung = einmalig mehr als der Dauerauftrag, z. B. 500 vom Sparkonto an Degiro. Zählt nicht in der Sparquote (das Geld war schon gespart) und wird von nichts abgezogen.",fields:[
     {k:"n",label:"Bezeichnung / Notiz",v:x?.n??pre?.n,ph:"z. B. ÖKK, Steuern 1. Rate"},
     {k:"a",label:"Betrag CHF",type:"num",v:x?.a??pre?.a,half:1},
     {k:"d",label:"Tag (Zahlungstag)",type:"select",options:[...Array(daysIn(m))].map((_,i)=>String(i+1)),v:String(x?.d||defDay),half:1},
