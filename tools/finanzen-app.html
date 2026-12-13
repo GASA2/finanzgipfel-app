@@ -229,6 +229,16 @@ input,select,textarea{font-size:16px}
 @keyframes spSun{from{opacity:0;transform:translateY(18px) scale(.9)}to{opacity:1;transform:none}}
 @keyframes spSway{0%{transform:translate(-6px,6px) rotate(-4deg)}50%{transform:translate(5px,-5px) rotate(3deg)}100%{transform:translate(0,0) rotate(0)}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}#splash{display:none}}
+/* Gestaltungsregeln (DESIGN.md, gleich wie Cockpit public/design.css; Handy-Grössen) */
+:root{--fs-1:11.5px;--fs-2:13px;--fs-3:15px;--fs-4:17px;--fs-5:22px;--fs-6:30px;--fs-7:40px;--r:20px;--r-ctl:12px;--r-sm:8px}
+body{font-size:var(--fs-3)}
+.label{font-size:var(--fs-1)}
+.small{font-size:var(--fs-2)}
+.sec-h h2,h2.dh{font-size:var(--fs-4)}
+.mid{font-size:var(--fs-5)}
+.big{font-size:var(--fs-7)}
+.pill{font-size:var(--fs-1)}
+.btn,.day-h{border-radius:var(--r-ctl)}
 </style>
 
 <div id="splash" aria-hidden="true"><svg viewBox="40 60 432 400" width="300" height="278" aria-hidden="true"><g transform="translate(256 292) scale(1.02) translate(-256 -256)"><g class="sp-sun"><circle cx="372" cy="164" r="72" fill="#f2a65a"/></g><g class="sp-g1"><g class="sp-g1i"><g transform="translate(126 104) rotate(-10) scale(1.1)"><path d="M-54 6 Q0 -46 54 6 Q0 -12 -54 6 Z" fill="#f2a65a"/><path d="M-48 4 L0 50 M48 4 L0 50 M-18 -8 L0 50 M18 -8 L0 50" stroke="#fff" stroke-width="2.5" opacity=".6" fill="none"/><circle cx="0" cy="54" r="8" fill="#fff"/></g></g></g><g class="sp-g2"><g class="sp-g2i"><g transform="translate(240 92) rotate(10) scale(0.7)"><path d="M-54 6 Q0 -46 54 6 Q0 -12 -54 6 Z" fill="#c9d6ee"/><path d="M-48 4 L0 50 M48 4 L0 50 M-18 -8 L0 50 M18 -8 L0 50" stroke="#fff" stroke-width="2.5" opacity=".6" fill="none"/><circle cx="0" cy="54" r="8" fill="#fff"/></g></g></g><g class="sp-mtn"><path d="M70 374 L196 218 L248 278 L322 138 L442 374 Z" fill="#33497a"/><path d="M322 138 L300 374 L442 374 Z" fill="#25375e"/><path d="M196 218 L188 374 L70 374 Z" fill="#5a73a8" opacity=".35"/><path d="M322 138 L351 195 L332 184 L318 200 L304 186 L292 194 Z" fill="#c9d6ee"/><path d="M196 218 L222 248 L208 240 L196 254 L182 242 L168 252 Z" fill="#c9d6ee"/></g><path class="sp-line" pathLength="1" d="M84 360 L168 286 L214 316 L292 196" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#fff" stroke-width="26"/><path class="sp-head" d="M252 198 L296 186 L306 230" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke="#fff" stroke-width="26"/></g></svg><div class="sp-name">Finanz<span>aufstieg</span></div></div>
@@ -272,7 +282,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const fmtN=new Intl.NumberFormat("de-CH",{minimumFractionDigits:2,maximumFractionDigits:2});
 const fmt0=new Intl.NumberFormat("de-CH",{maximumFractionDigits:0});
-const chf=(v,d=2)=>(d?fmtN:fmt0).format(Math.round((v||0)*100)/100);
+const chf=(v,d=2)=>(d?fmtN:fmt0).format((d?Math.round((v||0)*100)/100:Math.round(v||0))||0).replace("-","−");/* DESIGN.md: kein «-0», echtes Minus */
 const pct=v=>(isFinite(v)?Math.round(v*100):0)+" %";
 const r2=v=>Math.round(v*100)/100;
 const uid=()=>Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-4);
@@ -546,7 +556,7 @@ $("#fab").onclick=()=>{if(!S.settings){toast("Daten noch nicht geladen");return}
 /* ---------- views ---------- */
 function ring(frac,label,sub,warn){const r=50,c=2*Math.PI*r,f=Math.max(0,Math.min(1,frac));const col=frac>1?"var(--bad)":warn||frac>.85?"var(--warn)":"var(--accent)";
   return`<svg class="ring" viewBox="0 0 120 120" role="img" aria-label="${pct(frac)} vom Budget verbraucht"><circle class="trk" cx="60" cy="60" r="${r}"/><circle class="rf" style="--d:${c*f}" cx="60" cy="60" r="${r}" stroke="${col}" stroke-linecap="round" stroke-dasharray="${c*f} ${c}" transform="rotate(-90 60 60)"/><text x="60" y="62" text-anchor="middle">${label}</text><text class="sub" x="60" y="80" text-anchor="middle">${sub}</text></svg>`}
-const barRow=(n,v,max,color,sub="")=>`<div class="li"><span class="sw" style="background:${color}"></span><div class="grow"><div class="row between"><span class="t">${esc(n)}${sub}</span><span class="amt">${chf(v)}</span></div><div class="bar" style="margin-top:6px"><i style="width:${Math.max(0,v/max*100)}%;background:linear-gradient(90deg,color-mix(in srgb,${color} 55%,transparent),${color})"></i></div></div></div>`;
+const barRow=(n,v,max,color,sub="")=>`<div class="li"><span class="sw" style="background:${color}"></span><div class="grow"><div class="row between"><span class="t">${esc(n)}${sub}</span><span class="amt">${chf(v,0)}</span></div><div class="bar" style="margin-top:6px"><i style="width:${Math.max(0,v/max*100)}%;background:linear-gradient(90deg,color-mix(in srgb,${color} 55%,transparent),${color})"></i></div></div></div>`;
 
 /* Budget vs. spending per month as bars; each month is a tap target that opens it. */
 function monthChart(){const c=curMonth(),W=340,H=168,pl=4,pr=4,pt=18,pb=22,n=12,gw=(W-pl-pr)/n;
@@ -576,8 +586,8 @@ function vHome(){
     return`<section class="card row" style="gap:12px;padding-block:12px"><div class="grow"><div class="t" style="font-weight:600">Sicherung für ${MONTHS[t0.getMonth()]}</div><div class="small muted">${lb?"Letzte am "+lb.toLocaleDateString("de-CH",{day:"numeric",month:"short"}):"Noch keine Sicherung gemacht"}</div></div><button class="btn primary" id="backupNow" style="height:38px;padding:0 14px">Jetzt sichern</button></section>`})()}
   <section class="card hero">${ring(b?sp/b:0,pct(b?sp/b:0),"verbraucht",lowDay)}
     <div style="min-width:0"><div class="label">${MONTHS[m-1]} · noch übrig</div>
-      <div class="big" style="${left<0?"color:var(--bad)":""}">${chf(left)}</div>
-      <div class="muted small">${chf(sp)} von ${chf(b)} CHF ausgegeben</div>
+      <div class="big" style="${left<0?"color:var(--bad)":""}">${chf(left,0)}</div>
+      <div class="muted small">${chf(sp,0)} von ${chf(b,0)} CHF ausgegeben</div>
       ${left>0&&c===m?`<div class="small" style="margin-top:6px;${lowDay?"color:var(--warn)":""}"><b>${chf(left/dLeft)}</b> CHF pro Tag für ${dLeft} Tage${lowDay?" · knapp":""}</div>`:""}
     </div></section>
   <section class="card"><div class="sec-h"><h2>Monate ${y}</h2><span class="small muted">Antippen zum Öffnen</span></div>
@@ -585,7 +595,7 @@ function vHome(){
     <div class="row" style="gap:14px;flex-wrap:wrap;margin-top:6px"><span class="small muted row" style="gap:6px"><span class="sw" style="background:var(--surface2);border:1px solid var(--line)"></span>Budget</span><span class="small muted row" style="gap:6px"><span class="sw" style="background:var(--good)"></span>im Budget</span><span class="small muted row" style="gap:6px"><span class="sw" style="background:var(--bad)"></span>darüber</span></div>
   </section>
   <div class="grid2">
-    <button class="tile" data-go="plan"><span class="label">Hobbykonto</span><span class="mid">${chf(h.now)}</span><span class="small muted">Start ${chf(h.start,0)} + ${chf(h.sur,0)} − ${chf(h.taken,0)}</span></button>
+    <button class="tile" data-go="plan"><span class="label">Hobbykonto</span><span class="mid">${chf(h.now,0)}</span><span class="small muted">Start ${chf(h.start,0)} + ${chf(h.sur,0)} − ${chf(h.taken,0)}</span></button>
     <button class="tile" data-go="wealth"><span class="label">Vermögen</span><span class="mid pv">${last?pvc(last.t,0):"–"}</span><span class="small muted pv">${last&&prev?`${last.t-prev.t>=0?"+":""}${pvc(last.t-prev.t,0)} zum Vormonat`:""}</span></button>
     <div class="tile"><span class="label">Sparquote Monat</span><span class="mid">${pct(net?sparen/net:0)}</span><span class="small muted">${chf(sparen,0)} von ${chf(net,0)} Netto</span><span class="small" style="margin-top:4px">Ø ${y}: <b>${(()=>{let sv=0,nt=0;for(let i=1;i<=Math.min(Math.max(c,1),12);i++){const b2=byType(ym(i));sv+=(b2["Sparen & Anlegen"]||0)+(b2["Vorsorge (3. Säule)"]||0)+extraSum(i);nt+=nettoAt(ym(i))}return nt?(sv/nt*100).toFixed(1).replace(".",",")+" %":"–"})()}</b></span></div>
     <div class="tile"><span class="label">Jahr bisher</span><span class="mid">${chf(sY,0)}</span><span class="small muted">von ${chf(bY,0)} Budget · ${pct(bY?sY/bY:0)}</span></div>
@@ -633,9 +643,9 @@ function vMonth(){
     <div style="text-align:center"><div class="mid">${MONTHS[m-1]} ${year()}</div><span class="pill ${cls}">${txt}</span></div>
     <button class="iconbtn" data-mnav="1" ${m>=12?"disabled":""} aria-label="Nächster Monat">›</button></div>
   <section class="card"><div class="grid2" style="gap:14px">
-    <div><div class="label">Budget</div><div class="mid">${chf(b)}</div></div>
-    <div><div class="label">Ausgaben</div><div class="mid">${chf(sp)}</div></div>
-    <div><div class="label">Überschuss → Hobby</div><div class="mid" style="color:${b-sp<0?"var(--bad)":"var(--good)"}">${chf(b-sp)}</div></div>
+    <div><div class="label">Budget</div><div class="mid">${chf(b,0)}</div></div>
+    <div><div class="label">Ausgaben</div><div class="mid">${chf(sp,0)}</div></div>
+    <div><div class="label">Überschuss → Hobby</div><div class="mid" style="color:${b-sp<0?"var(--bad)":"var(--good)"}">${chf(b-sp,0)}</div></div>
     <div><div class="label">Verbraucht</div><div class="mid">${pct(b?sp/b:0)}</div></div></div>
     <div class="bar" style="margin-top:14px;height:8px"><i style="width:${Math.min(100,b?sp/b*100:0)}%;${sp>b?"background:var(--bad)":""}"></i></div>
   </section>
@@ -792,7 +802,7 @@ function aboList(){const now=nowYM(),t0=new Date(today().getFullYear(),today().g
     const change=pays.length>1&&Math.abs(pays[0].a-pays[1].a)>.009?r2(pays[0].a-pays[1].a):0;
     out.push({f,l,yearly,cur,perMonth,perYear,pays,last,next,days:next?Math.round((next-t0)/864e5):null,change,ended,paidAfterEnd,endsAt,mark:aboCfg(f).mark||"keep"})}));
   return out.sort((a,b)=>b.perYear-a.perYear)}
-const APP_VERSION="2.4";
+const APP_VERSION="2.5";
 const ymLabel=(t,short)=>(short?MSHORT:MONTHS)[t%100-1]+" "+Math.floor(t/100);
 const ymAdd=(t,k)=>{let y=Math.floor(t/100),m=t%100+k;while(m>12){m-=12;y++}while(m<1){m+=12;y--}return y*100+m};
 function monthChoices(){const y=todayYear(),o=[];for(let m=1;m<=12;m++)o.push([ym(m,y),ymLabel(ym(m,y))]);return o}
@@ -1063,7 +1073,7 @@ function countUp(v){const nf=d=>new Intl.NumberFormat("de-CH",{minimumFractionDi
     const dec=m[2]?m[2].length:0,target=parseFloat(m[0].replace(/[’']/g,"").replace("−","-"));if(!isFinite(target)||Math.abs(target)<1)return;
     const f=nf(dec),pre=txt.slice(0,m.index),post=txt.slice(m.index+m[0].length),t0=performance.now(),dur=750;
     const step=now=>{if(!node.isConnected)return;const k=Math.min(1,(now-t0)/dur),e=1-Math.pow(1-k,3);
-      node.textContent=pre+(k<1?f.format(target*e):m[0])+post;if(k<1)requestAnimationFrame(step)};
+      node.textContent=pre+(k<1?f.format(target*e).replace("-","−"):m[0])+post;if(k<1)requestAnimationFrame(step)};
     node.textContent=pre+f.format(0)+post;requestAnimationFrame(step)})}
 function moveMonth(d){const n=Math.min(12,Math.max(1,S.mKey+d));if(n===S.mKey)return;S.mKey=n;S.catFilter=null;render()}
 /* Swipe left/right in the month view to change month. */
