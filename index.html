@@ -354,9 +354,10 @@ function status(m){const c=curMonth(),diff=budgetFor(m)-spent(m);
 /* Hobbykonto: start of a year = end of the previous year unless a start value was entered. */
 function hobby(y=year()){const hs=S.settings?.hobbyStart||{};let start;
   if(hs[y]!=null)start=+hs[y];else if(y>startYear())start=hobby(y-1).now;else start=0;
-  const c=Math.min(curMonth(y),12);let sur=0,taken=0;
-  for(let m=1;m<=c;m++){sur+=budgetFor(m,y)-spent(m,y);taken+=sonder(m,y).filter(s=>s.h).reduce((a,s)=>a+Math.abs(+s.a||0),0)}
-  return{start,manual:hs[y]!=null,sur,taken,now:start+sur-taken}}
+  const c=Math.min(curMonth(y),12);let sur=0,taken=0,korr=0;
+  /* Sonderposition mit «Korrektur» im Namen gleicht das Hobbykonto aus (wie im Cockpit) */
+  for(let m=1;m<=c;m++){sur+=budgetFor(m,y)-spent(m,y);sonder(m,y).forEach(s=>{if(isKorr(s))korr+=+s.a||0;else if(s.h)taken+=Math.abs(+s.a||0)})}
+  return{start,manual:hs[y]!=null,sur,taken,korr,now:start+sur-taken+korr}}
 function byType(t){const s=S.settings,map={};(s.fix||[]).forEach(f=>{map[f.t||"Sonstiges"]=(map[f.t||"Sonstiges"]||0)+valAt(f.h,t)});(s.fixYear||[]).forEach(f=>{map[f.t||"Sonstiges"]=(map[f.t||"Sonstiges"]||0)+valAt(f.h,t)/12});return map}
 /* Extra-Einzahlungen und Steuern: gleiche Felder und gleiche Rechnung wie im Finanzaufstieg-Cockpit (siehe FORMAT.md).
    info-Eintrag mit ex=true: zusätzliche Einzahlung über den Dauerauftrag hinaus (umgeschichtetes Erspartes). Zählt nicht in der Sparquote, wird von nichts abgezogen.
@@ -700,10 +701,12 @@ function wChart(rows){
     <polyline class="wl" pathLength="1" points="${pts.join(" ")}" fill="none" stroke="var(--accent)" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" style="filter:drop-shadow(0 4px 6px color-mix(in srgb,var(--accent) 70%,transparent))"/>
     <circle class="wd" cx="${lx}" cy="${ly}" r="4" fill="var(--accent)" stroke="var(--surface)" stroke-width="2"/>${lab.join("")}</svg>`}
 
+/* Vermögen gilt per 1. des Monats: ein Jahr geht vom Eintrag 1. Januar bis zum Eintrag 1. Januar des Folgejahres (wie im Cockpit). */
+function yrSpan(rows,y){const st=rows.find(r=>r.m>=`${y}-01`),en=rows.filter(r=>r.m<=`${+y+1}-01`).pop();if(!st||!en||en.m<st.m)return null;return{st,en,n:(+en.m.slice(0,4)*12+ +en.m.slice(5,7))-(+st.m.slice(0,4)*12+ +st.m.slice(5,7))}}
 function vWealth(){
   const rows=S.verm?.rows||[];if(!rows.length)return`<div class="card empty">Noch kein Vermögen erfasst.<br><button class="btn primary" id="addVerm" style="margin-top:12px">Monat erfassen</button></div>`;
-  const last=rows[rows.length-1],prev=rows[rows.length-2];const ly=String(+last.m.slice(0,4)-1)+"-12";
-  const endPrev=rows.find(r=>r.m===ly),y12=rows.find(r=>r.m===`${+last.m.slice(0,4)-1}-${last.m.slice(5)}`);
+  const last=rows[rows.length-1],prev=rows[rows.length-2];const ysp=yrSpan(rows,last.m.slice(0,4)),endPrev=ysp&&ysp.n?ysp.st:null;
+  const y12=rows.find(r=>r.m===`${+last.m.slice(0,4)-1}-${last.m.slice(5)}`);
   const shown=S.wRange==="1y"?rows.slice(-13):S.wRange==="3y"?rows.slice(-37):rows;
   const[yy,mm]=last.m.split("-");
   return`
@@ -723,9 +726,9 @@ function vWealth(){
     <button class="btn primary full" id="addVerm" style="margin-top:12px">Neuen Monat erfassen</button>
     <button class="btn full" id="manageAcc" style="margin-top:8px">Konten verwalten</button>
   </section>
-  <section class="card"><div class="sec-h"><h2>Jahre</h2><span class="small muted">Start → Ende</span></div><div class="list">
-    ${(()=>{const ys=[...new Set(rows.map(r=>r.m.slice(0,4)))];return ys.slice().reverse().map(y=>{const inY=rows.filter(r=>r.m.startsWith(y)),end=inY[inY.length-1],prevEnd=rows.filter(r=>r.m<y+"-01").pop(),start=prevEnd||inY[0],g=end.t-start.t;
-      return`<div class="li"><div class="grow"><div class="t">${y}${end.m.slice(5)!=="12"?` <span class="small muted" style="font-weight:400">bis ${MSHORT[+end.m.slice(5)-1]}</span>`:""}</div><div class="small muted">${pvc(start.t,0)} → ${pvc(end.t,0)}</div></div><div style="text-align:right"><div class="amt" style="color:${g>=0?"var(--good)":"var(--bad)"}">${g>=0?"+":""}${pvc(g,0)}</div><div class="small muted">${g>=0?"+":""}${pvp(start.t?g/start.t:0)}</div></div></div>`}).join("")})()}
+  <section class="card"><div class="sec-h"><h2>Jahre</h2><span class="small muted">1. Januar → 1. Januar</span></div><div class="list">
+    ${(()=>{const ys=[...new Set(rows.map(r=>r.m.slice(0,4)))];return ys.slice().reverse().map(y=>[y,yrSpan(rows,y)]).filter(([,p])=>p&&p.n).map(([y,{st:start,en:end}])=>{const g=end.t-start.t;
+      return`<div class="li"><div class="grow"><div class="t">${y}${end.m!==`${+y+1}-01`?` <span class="small muted" style="font-weight:400">bis 1. ${MSHORT[+end.m.slice(5)-1]}</span>`:""}</div><div class="small muted">${pvc(start.t,0)} → ${pvc(end.t,0)}</div></div><div style="text-align:right"><div class="amt" style="color:${g>=0?"var(--good)":"var(--bad)"}">${g>=0?"+":""}${pvc(g,0)}</div><div class="small muted">${g>=0?"+":""}${pvp(start.t?g/start.t:0)}</div></div></div>`}).join("")})()}
   </div></section>
   <details class="card" data-k="mverlauf" ${S.open.mverlauf?"open":""}><summary><div><h2 class="dh">Monatsverlauf</h2><div class="small muted">Letzte 24 Monate · antippen zum Bearbeiten</div></div></summary><div class="list" style="margin-top:6px">
     ${rows.slice().reverse().slice(0,24).map((r,i,a)=>{const p=a[i+1];const[y2,m2]=r.m.split("-");return`<button class="li" data-verm="${r.m}"><span class="grow t">${MONTHS[+m2-1]} ${y2}</span>${p?`<span class="small" style="color:${r.t>=p.t?"var(--good)":"var(--bad)"}">${r.t>=p.t?"+":""}${pvc(r.t-p.t,0)}</span>`:""}<span class="amt" style="min-width:84px;text-align:right">${pvc(r.t,0)}</span></button>`}).join("")}
@@ -778,7 +781,7 @@ function vPlan(){
   <section class="card"><div class="sec-h"><h2>Hobbykonto</h2><button class="link" id="editHobby">Startwert</button></div><div class="list">
     <div class="li"><span class="grow">Start 1. Januar ${y}${h.manual?"":' <span class="small muted">(Ende Vorjahr)</span>'}</span><span class="amt">${chf(h.start)}</span></div>
     <div class="li"><span class="grow">+ Überschüsse bis ${MONTHS[m-1]}</span><span class="amt">${chf(h.sur)}</span></div>
-    <div class="li"><span class="grow">− vom Hobbykonto bezogen</span><span class="amt">${chf(-h.taken)}</span></div>
+    <div class="li"><span class="grow">− vom Hobbykonto bezogen</span><span class="amt">${chf(-h.taken)}</span></div>${h.korr?`<div class="li"><span class="grow">± Korrektur</span><span class="amt">${chf(h.korr)}</span></div>`:""}
     <div class="li"><span class="grow"><b>Stand ${ed?"aktuell":"Ende "+y}</b></span><span class="amt" style="color:var(--accent)">${chf(h.now)}</span></div></div>
     ${h.sur>0?`<div class="small muted" style="margin-top:6px">${pct(h.taken/h.sur)} vom Überschuss wieder ausgegeben</div>`:""}</section>
   <section class="card"><div class="sec-h"><h2>Daten</h2></div><div class="small muted">Deine Daten sind nur auf diesem Gerät gespeichert, nirgends online. Mach deshalb regelmässig eine Sicherung.</div>
@@ -815,7 +818,7 @@ function aboList(){const now=nowYM(),t0=new Date(today().getFullYear(),today().g
     const change=pays.length>1&&Math.abs(pays[0].a-pays[1].a)>.009?r2(pays[0].a-pays[1].a):0;
     out.push({f,l,yearly,cur,perMonth,perYear,pays,last,next,days:next?Math.round((next-t0)/864e5):null,change,ended,paidAfterEnd,endsAt,mark:aboCfg(f).mark||"keep"})}));
   return out.sort((a,b)=>b.perYear-a.perYear)}
-const APP_VERSION="2.8";
+const APP_VERSION="2.9";
 const ymLabel=(t,short)=>(short?MSHORT:MONTHS)[t%100-1]+" "+Math.floor(t/100);
 const ymAdd=(t,k)=>{let y=Math.floor(t/100),m=t%100+k;while(m>12){m-=12;y++}while(m<1){m+=12;y--}return y*100+m};
 function monthChoices(){const y=todayYear(),o=[];for(let m=1;m<=12;m++)o.push([ym(m,y),ymLabel(ym(m,y))]);return o}
