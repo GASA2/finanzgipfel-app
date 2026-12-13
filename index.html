@@ -587,7 +587,7 @@ function vHome(){
   const y=year(),c=curMonth(),m=openM(),b=budgetFor(m),sp=spent(m),left=b-sp;
   const t=today();const dLeft=c===m?daysIn(m)-t.getDate()+1:daysIn(m);const warnDay=+(S.settings.warnDay??20);const lowDay=c===m&&left>0&&warnDay>0&&left/dLeft<warnDay;
   const h=hobby();const tm=ym(m),bt=byType(tm),net=nettoAt(tm);
-  const sparen=(bt["Sparen & Anlegen"]||0)+(bt["Vorsorge (3. Säule)"]||0)+extraSum(m);
+  const sparen=(bt["Sparen & Anlegen"]||0)+(bt["Vorsorge (3. Säule)"]||0),sparEx=extraSum(m);/* Sparquote ohne Extra-Einzahlungen (Geld meist schon gespart), wie im Cockpit */
   const rows=S.verm?.rows||[],last=rows[rows.length-1],prev=rows[rows.length-2];
   let bY=0,sY=0;for(let i=1;i<=Math.min(c,12);i++){bY+=budgetFor(i);sY+=spent(i)}
   const top=catTotals([...Array(12)].map((_,i)=>i+1)).slice(0,6),topMax=top[0]?.[1]||1;
@@ -609,7 +609,7 @@ function vHome(){
   <div class="grid2">
     <button class="tile" data-go="plan"><span class="label">Hobbykonto</span><span class="mid">${chf(h.now,0)}</span><span class="small muted">Start ${chf(h.start,0)} + ${chf(h.sur,0)} − ${chf(h.taken,0)}</span></button>
     <button class="tile" data-go="wealth"><span class="label">Vermögen</span><span class="mid pv">${last?pvc(last.t,0):"–"}</span><span class="small muted pv">${last&&prev?`${last.t-prev.t>=0?"+":""}${pvc(last.t-prev.t,0)} zum Vormonat`:""}</span></button>
-    <div class="tile"><span class="label">Sparquote Monat</span><span class="mid">${pct(net?sparen/net:0)}</span><span class="small muted">${chf(sparen,0)} von ${chf(net,0)} Netto</span><span class="small" style="margin-top:4px">Ø ${y}: <b>${(()=>{let sv=0,nt=0;for(let i=1;i<=Math.min(Math.max(c,1),12);i++){const b2=byType(ym(i));sv+=(b2["Sparen & Anlegen"]||0)+(b2["Vorsorge (3. Säule)"]||0)+extraSum(i);nt+=nettoAt(ym(i))}return nt?(sv/nt*100).toFixed(1).replace(".",",")+" %":"–"})()}</b></span></div>
+    <div class="tile"><span class="label">Sparquote Monat</span><span class="mid">${pct(net?sparen/net:0)}</span><span class="small muted">${chf(sparen,0)} von ${chf(net,0)} Netto${sparEx>0.5?` · dazu Extra ${chf(sparEx,0)}`:""}</span><span class="small" style="margin-top:4px">Ø ${y}: <b>${(()=>{let sv=0,nt=0;for(let i=1;i<=Math.min(Math.max(c,1),12);i++){const b2=byType(ym(i));sv+=(b2["Sparen & Anlegen"]||0)+(b2["Vorsorge (3. Säule)"]||0);nt+=nettoAt(ym(i))}return nt?(sv/nt*100).toFixed(1).replace(".",",")+" %":"–"})()}</b></span></div>
     <div class="tile"><span class="label">Jahr bisher</span><span class="mid">${chf(sY,0)}</span><span class="small muted">von ${chf(bY,0)} Budget · ${pct(bY?sY/bY:0)}</span></div>
   </div>
   ${dueCard()}
@@ -816,7 +816,7 @@ function aboList(){const now=nowYM(),t0=new Date(today().getFullYear(),today().g
     const change=pays.length>1&&Math.abs(pays[0].a-pays[1].a)>.009?r2(pays[0].a-pays[1].a):0;
     out.push({f,l,yearly,cur,perMonth,perYear,pays,last,next,days:next?Math.round((next-t0)/864e5):null,change,ended,paidAfterEnd,endsAt,mark:aboCfg(f).mark||"keep"})}));
   return out.sort((a,b)=>b.perYear-a.perYear)}
-const APP_VERSION="2.6";
+const APP_VERSION="2.7";
 const ymLabel=(t,short)=>(short?MSHORT:MONTHS)[t%100-1]+" "+Math.floor(t/100);
 const ymAdd=(t,k)=>{let y=Math.floor(t/100),m=t%100+k;while(m>12){m-=12;y++}while(m<1){m+=12;y--}return y*100+m};
 function monthChoices(){const y=todayYear(),o=[];for(let m=1;m<=12;m++)o.push([ym(m,y),ymLabel(ym(m,y))]);return o}
